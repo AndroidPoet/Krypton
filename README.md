@@ -378,6 +378,14 @@ Krypton itself ships **no** Signal binary — the cryptographic library is obtai
 Signal's official source; see [SECURITY.md](SECURITY.md). This notice is informational and is not
 legal advice.
 
+## Contributing
+
+Contributions are welcome! If you've found a bug, have an idea for an improvement, or want to contribute new features, please open an issue or submit a pull request.
+
+## Find this repository useful? :heart:
+Support it by joining __[stargazers](https://github.com/androidpoet/krypton/stargazers)__ for this repository. :star: <br>
+Also, __[follow me](https://github.com/androidpoet)__ on GitHub for my next creations! 🤩
+
 ## License
 
 Krypton is licensed under **AGPL-3.0-only**, matching libsignal. See [LICENSE](LICENSE).
