@@ -147,7 +147,7 @@ official source into a cache and wires the `-L` paths onto every Apple target au
 ```kotlin
 plugins {
     kotlin("multiplatform")
-    id("io.krypton.libsignal") version "0.1.0"
+    id("io.github.androidpoet.krypton.libsignal") version "0.1.0"
 }
 
 kryptonLibsignal {
@@ -206,9 +206,9 @@ cargo build -p libsignal-ffi --release --target aarch64-apple-ios   # …and one
 ```
 
 You don't run these by hand — the plugin/script do it for you — but that's all that happens.
-**Prerequisite:** a Rust toolchain (`build` mode only). Install once with
-[rustup](https://rustup.rs); the plugin/script add the Apple targets for you. `download` mode needs
-no Rust, but is iOS-only.
+**Prerequisite:** a Rust toolchain, `protoc` and CMake (`build` mode only). Install Rust once with
+[rustup](https://rustup.rs) and the others with `brew install protobuf cmake`; the plugin/script add
+the Apple targets for you. `download` mode needs none of these, but is iOS-only.
 
 > **Why doesn't Krypton just run cargo and ship the result?** It can — that's exactly what `build`
 > mode does on *your* machine. The one thing Krypton refuses to do is publish a pre-built Signal
@@ -349,7 +349,7 @@ It needs four repo secrets: `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, 
 | `krypton-protocol` | The Signal Protocol + the per-platform libsignal bridges |
 | `krypton-sealed-sender` | Sealed-sender convenience wrapper |
 | `krypton-zkgroup` | Client-side zkgroup — params, profile derivations, group cipher |
-| `krypton-gradle-plugin` | `id("io.krypton.libsignal")` — fetches libsignal from Signal's source & wires Apple targets |
+| `krypton-gradle-plugin` | `id("io.github.androidpoet.krypton.libsignal")` — fetches libsignal from Signal's source & wires Apple targets |
 
 ## Contributing
 

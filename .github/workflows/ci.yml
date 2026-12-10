@@ -72,3 +72,6 @@ jobs:
       # Make sure every published target still compiles against this version.
       - name: Compile all published targets
         run: ./gradlew :krypton:assemble
+
+      - name: Build the Gradle plugin
+        run: ./gradlew :krypton-gradle-plugin:build

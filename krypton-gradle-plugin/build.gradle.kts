@@ -13,7 +13,7 @@ kotlin { jvmToolchain(17) }
 
 mavenPublishing {
     // Publishes the plugin + its marker so consumers can apply
-    //   plugins { id("io.krypton.libsignal") version "<version>" }
+    //   plugins { id("io.github.androidpoet.krypton.libsignal") version "<version>" }
     coordinates(Configuration.GROUP, "krypton-gradle-plugin", Configuration.VERSION)
 }
 
@@ -26,7 +26,7 @@ dependencies {
 gradlePlugin {
     plugins {
         create("kryptonLibsignal") {
-            id = "io.krypton.libsignal"
+            id = "io.github.androidpoet.krypton.libsignal"
             implementationClass = "io.krypton.gradle.LibsignalPlugin"
             displayName = "Krypton — bring-your-own-libsignal"
             description = "Fetches libsignal_ffi from Signal's official source on the consumer's " +

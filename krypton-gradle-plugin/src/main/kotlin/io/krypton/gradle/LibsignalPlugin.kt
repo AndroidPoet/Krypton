@@ -1,12 +1,19 @@
 package io.krypton.gradle
 
+import org.gradle.api.DefaultTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.konan.target.KonanTarget
 import java.io.File
+import javax.inject.Inject
 
 /**
  * `kryptonLibsignal { ... }` — configure how libsignal_ffi is obtained.
@@ -28,7 +35,7 @@ abstract class KryptonLibsignalExtension {
  * Provides `fetchLibsignal` and auto-wires the fetched libsignal_ffi.a onto every
  * Apple native target, so a consumer just does:
  *
- *   plugins { id("io.krypton.libsignal") version "0.1.0" }
+ *   plugins { id("io.github.androidpoet.krypton.libsignal") version "0.1.0" }
  *   kryptonLibsignal { version.set("0.86.5") }
  *
  * Krypton ships no Signal binary; this generates it from Signal's official source
@@ -41,24 +48,27 @@ class LibsignalPlugin : Plugin<Project> {
         ext.mode.convention("build")
         ext.cacheDir.convention("${System.getProperty("user.home")}/.krypton/libsignal")
 
-        val fetch = project.tasks.register("fetchLibsignal") { task ->
+        val fetch = project.tasks.register("fetchLibsignal", FetchLibsignalTask::class.java) { task ->
             task.group = "krypton"
             task.description = "Fetch libsignal_ffi from Signal's official source into the cache."
-            task.doLast {
-                val out = File(ext.cacheDir.get(), ext.version.get())
-                fetchLibsignal(project, ext.version.get(), ext.mode.get(), out)
-            }
+            task.version.set(ext.version)
+            task.mode.set(ext.mode)
+            task.outputDir.set(project.layout.dir(ext.cacheDir.zip(ext.version) { dir, v -> File(dir, v) }))
         }
 
-        // Auto-wire onto every Apple native target once Kotlin Multiplatform is applied.
+        // Auto-wire onto every Apple native target once Kotlin Multiplatform is applied. The cache
+        // path is read after evaluation so a kryptonLibsignal { } block placed after the kotlin { }
+        // block still decides which .a is linked.
         project.plugins.withId("org.jetbrains.kotlin.multiplatform") {
-            val kmp = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
-            val base = File(ext.cacheDir.get(), ext.version.get())
-            kmp.targets.withType(KotlinNativeTarget::class.java).configureEach { target ->
-                val arch = appleArchDir(target.konanTarget) ?: return@configureEach
-                target.binaries.configureEach { binary ->
-                    binary.linkerOpts("-L${File(base, arch).absolutePath}")
-                    binary.linkTaskProvider.configure { it.dependsOn(fetch) }
+            project.afterEvaluate {
+                val kmp = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+                val base = File(ext.cacheDir.get(), ext.version.get())
+                kmp.targets.withType(KotlinNativeTarget::class.java).configureEach { target ->
+                    val arch = appleArchDir(target.konanTarget) ?: return@configureEach
+                    target.binaries.configureEach { binary ->
+                        binary.linkerOpts("-L${File(base, arch).absolutePath}")
+                        binary.linkTaskProvider.configure { it.dependsOn(fetch) }
+                    }
                 }
             }
         }
@@ -73,6 +83,23 @@ class LibsignalPlugin : Plugin<Project> {
         KonanTarget.IOS_X64 -> "ios-sim-x64"
         else -> null
     }
+}
+
+/**
+ * Fetches libsignal_ffi into [outputDir]. Inputs and output are declared, so once the cache holds
+ * a version the task is up to date and later builds neither rebuild nor re-download it.
+ */
+abstract class FetchLibsignalTask @Inject constructor(
+    private val exec: ExecOperations,
+) : DefaultTask() {
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:Input
+    abstract val mode: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
 
     /** triple -> arch subdir, for cargo build mode. */
     private val triples = listOf(
@@ -83,19 +110,27 @@ class LibsignalPlugin : Plugin<Project> {
         "x86_64-apple-ios" to "ios-sim-x64",
     )
 
-    private fun fetchLibsignal(project: Project, version: String, mode: String, out: File) {
-        out.mkdirs()
-        project.logger.lifecycle("Krypton: fetching libsignal $version ($mode) -> $out")
+    @TaskAction
+    fun fetch() {
+        val out = outputDir.get().asFile.apply { mkdirs() }
+        val version = version.get()
+        val mode = mode.get()
+        val needed = if (mode == "download") listOf("ios-arm64") else triples.map { it.second }
+        if (needed.all { File(out, "$it/libsignal_ffi.a").exists() }) {
+            logger.lifecycle("Krypton: libsignal $version already cached in $out")
+            return
+        }
+        logger.lifecycle("Krypton: fetching libsignal $version ($mode) -> $out")
         when (mode) {
-            "download" -> downloadOfficial(project, version, out)
-            else -> buildFromSource(project, version, out)
+            "download" -> downloadOfficial(version, out)
+            else -> buildFromSource(version, out)
         }
     }
 
-    private fun buildFromSource(project: Project, version: String, out: File) {
+    private fun buildFromSource(version: String, out: File) {
         val work = File(System.getProperty("java.io.tmpdir"), "libsignal-$version")
         if (!File(work, ".git").exists()) {
-            project.exec {
+            exec.exec {
                 it.commandLine(
                     "git", "clone", "--depth", "1", "--branch", "v$version",
                     "https://github.com/signalapp/libsignal", work.absolutePath,
@@ -103,30 +138,30 @@ class LibsignalPlugin : Plugin<Project> {
             }
         }
         for ((triple, arch) in triples) {
-            project.exec { it.workingDir(work); it.commandLine("rustup", "target", "add", triple); it.isIgnoreExitValue = true }
-            project.exec { it.workingDir(work); it.commandLine("cargo", "build", "-p", "libsignal-ffi", "--release", "--target", triple) }
+            exec.exec { it.workingDir(work); it.commandLine("rustup", "target", "add", triple); it.isIgnoreExitValue = true }
+            exec.exec { it.workingDir(work); it.commandLine("cargo", "build", "-p", "libsignal-ffi", "--release", "--target", triple) }
             val a = File(work, "target/$triple/release/libsignal_ffi.a")
             val dst = File(out, arch).apply { mkdirs() }
             a.copyTo(File(dst, "libsignal_ffi.a"), overwrite = true)
         }
     }
 
-    private fun downloadOfficial(project: Project, version: String, out: File) {
+    private fun downloadOfficial(version: String, out: File) {
         val archive = "libsignal-client-ios-build-v$version.tar.gz"
         val url = "https://build-artifacts.signal.org/libraries/$archive"
         val dest = File(out, archive)
-        project.logger.lifecycle("Krypton: downloading Signal's official prebuilt: $url")
+        logger.lifecycle("Krypton: downloading Signal's official prebuilt: $url")
         java.net.URL(url).openStream().use { input -> dest.outputStream().use { input.copyTo(it) } }
         val expected = System.getenv("LIBSIGNAL_FFI_PREBUILD_CHECKSUM")
         if (!expected.isNullOrBlank()) {
             val actual = java.security.MessageDigest.getInstance("SHA-256")
                 .digest(dest.readBytes()).joinToString("") { "%02x".format(it) }
             check(actual == expected) { "libsignal checksum mismatch: expected $expected, got $actual" }
-            project.logger.lifecycle("Krypton: checksum verified against Signal's published SHA-256.")
+            logger.lifecycle("Krypton: checksum verified against Signal's published SHA-256.")
         } else {
-            project.logger.warn("Krypton: no LIBSIGNAL_FFI_PREBUILD_CHECKSUM set — download is UNVERIFIED.")
+            logger.warn("Krypton: no LIBSIGNAL_FFI_PREBUILD_CHECKSUM set — download is UNVERIFIED.")
         }
-        project.exec { it.commandLine("tar", "-xzf", dest.absolutePath, "-C", out.absolutePath) }
+        exec.exec { it.commandLine("tar", "-xzf", dest.absolutePath, "-C", out.absolutePath) }
         // Signal's archive lays the .a out as target/<triple>/release/libsignal_ffi.a; relocate each
         // into the <arch>/ layout the linker auto-wiring expects. The prebuilt is iOS-only.
         for ((triple, arch) in triples) {
@@ -138,7 +173,7 @@ class LibsignalPlugin : Plugin<Project> {
         }
         File(out, "target").deleteRecursively()
         dest.delete()
-        project.logger.lifecycle(
+        logger.lifecycle(
             "Krypton: prebuilt is iOS-only (no macOS). For macOS targets use mode \"build\".",
         )
     }

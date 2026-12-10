@@ -743,8 +743,7 @@ internal class StoreDelegate(
     fun cStoreKyberPreKey(id: UInt, record: CValue<SignalConstPointerKyberPreKeyRecord>): Int = 0
 
     fun cMarkKyberPreKeyUsed(id: UInt, signedPrekeyId: UInt, baseKey: CValue<SignalConstPointerPublicKey>): Int {
-        // Last-resort kyber keys are reused; one-time kyber keys would be removed
-        // here. Keep the record so repeat decrypts in tests still resolve.
+        kyberRecords.remove(id.toInt())
         return 0
     }
 }
