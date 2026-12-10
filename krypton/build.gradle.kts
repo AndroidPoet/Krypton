@@ -43,7 +43,7 @@ android {
     defaultConfig { minSdk = io.krypton.Configuration.MIN_SDK }
 }
 
-// ── Single-artifact coordinates: io.krypton:krypton:<version> ────────────────
+// ── Single-artifact coordinates: io.github.androidpoet:krypton:<version> ────────────────
 // This module is the ONE dependency consumers add. It re-exports the full real
 // public API (core + storage + protocol) via `api(...)`, so a single dependency
 // line works on every KMP target — the re-exported modules resolve transitively

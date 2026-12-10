@@ -51,7 +51,7 @@ placeholder.
 |---|---|---|
 | JVM (desktop) | ✅ Real, verified | Signal's Maven jars (bundled natives) |
 | Android | ✅ Real | `libsignal-android` (same bridge as JVM) |
-| iOS / macOS (+ tvOS) | ✅ Real, verified | cinterop → `libsignal_ffi`; **send + decrypt round-trip verified** (see below) |
+| iOS / macOS | ✅ Real, verified | cinterop → `libsignal_ffi`; **send + decrypt round-trip verified** (see below) |
 | Linux / Windows (native) | ⚠️ Fail-loud | no libsignal binary; use JVM for desktop |
 | wasmJs | ⚠️ Fail-loud | libsignal has no wasm build |
 
@@ -70,7 +70,7 @@ own-arch `libsignal_ffi.a` from `libs/apple/<arch>/`):
 | `ios-sim-arm64` | `aarch64-apple-ios-sim` | `iosSimulatorArm64` | ✅ round-trip **runs** on the iOS simulator |
 | `ios-arm64` | `aarch64-apple-ios` | `iosArm64` (device) | ✅ test executable **links** as `platform IOS` (run needs a physical device) |
 
-Other Apple arches (`*X64`, `tvos*`) compile against a fallback `.a` but aren't
+Other Apple arches (`*X64`) compile against a fallback `.a` but aren't
 link/run-verified here — build their own-arch `.a` (same script) to ship them.
 
 > The earlier PreKey-decrypt failure (libsignal error 30 / `InvalidMessage`) was a

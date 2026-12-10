@@ -44,7 +44,7 @@ binary, Krypton **fails loud** — it never returns a plausible-looking fake.
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("io.krypton:krypton:0.1.0")
+    implementation("io.github.androidpoet:krypton:0.1.0")
 }
 ```
 

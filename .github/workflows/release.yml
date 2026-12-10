@@ -21,7 +21,7 @@ on:
 
 jobs:
   publish:
-    runs-on: macos-14   # Apple Silicon: native Apple builds + cross-compiles the rest
+    runs-on: macos-15   # Apple Silicon: native Apple builds + cross-compiles the rest
     steps:
       - uses: actions/checkout@v4
 
@@ -51,6 +51,10 @@ jobs:
         with:
           path: krypton-protocol/libs/apple
           key: libsignal-ffi-${{ steps.ls.outputs.version }}-apple-v1
+
+      - name: Install protoc (libsignal's build script needs it)
+        if: steps.ffi-cache.outputs.cache-hit != 'true'
+        run: brew install protobuf
 
       - name: Build fresh libsignal_ffi.a (cache miss)
         if: steps.ffi-cache.outputs.cache-hit != 'true'

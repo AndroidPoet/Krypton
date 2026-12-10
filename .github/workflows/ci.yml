@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: macos-14   # builds Apple natively + cross-compiles jvm/android/linux/wasm
+    runs-on: macos-15   # builds Apple natively + cross-compiles jvm/android/linux/wasm
     steps:
       - uses: actions/checkout@v4
 
@@ -49,6 +49,10 @@ jobs:
         with:
           path: krypton-protocol/libs/apple
           key: libsignal-ffi-${{ steps.ls.outputs.version }}-apple-v1
+
+      - name: Install protoc (libsignal's build script needs it)
+        if: steps.ffi-cache.outputs.cache-hit != 'true'
+        run: brew install protobuf
 
       - name: Build fresh libsignal_ffi.a from Signal source (cache miss)
         if: steps.ffi-cache.outputs.cache-hit != 'true'
